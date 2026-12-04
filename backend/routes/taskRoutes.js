@@ -65,7 +65,7 @@ router.get('/stats', getTaskStats);
  *         name: status
  *         schema:
  *           type: string
- *           enum: [pending, completed]
+ *           enum: [pending, in_progress, completed]
  *         description: Filter tasks by status
  *       - in: query
  *         name: priority

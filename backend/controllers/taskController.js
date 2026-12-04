@@ -42,7 +42,7 @@ let tasks = [
     title: 'Build REST API',
     description: 'Create Express routes with full CRUD operations',
     priority: 'medium',
-    status: 'pending',
+    status: 'in_progress',
     due_date: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -62,7 +62,7 @@ let tasks = [
 let nextId = 4;
 
 // Valid enum values
-const VALID_STATUSES = ['pending', 'completed'];
+const VALID_STATUSES = ['pending', 'in_progress', 'completed'];
 const VALID_PRIORITIES = ['low', 'medium', 'high'];
 
 // ============================================
@@ -118,14 +118,16 @@ const getTasks = (req, res) => {
 const getTaskStats = (req, res) => {
   const total = tasks.length;
   const completed = tasks.filter((t) => t.status === 'completed').length;
+  const inProgress = tasks.filter((t) => t.status === 'in_progress').length;
   const pending = tasks.filter((t) => t.status === 'pending').length;
-  const highPriority = tasks.filter((t) => t.priority === 'high' && t.status === 'pending').length;
+  const highPriority = tasks.filter((t) => t.priority === 'high' && t.status !== 'completed').length;
 
   res.status(200).json({
     success: true,
     data: {
       total,
       completed,
+      inProgress,
       pending,
       highPriority,
       completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
@@ -163,7 +165,7 @@ const getTaskById = (req, res) => {
 // POST /api/tasks — Create a New Task
 // ============================================
 const createTask = (req, res) => {
-  const { title, description, priority, due_date } = req.body;
+  const { title, description, priority, status, due_date } = req.body;
 
   // --- Validation ---
 
@@ -221,6 +223,14 @@ const createTask = (req, res) => {
     });
   }
 
+  // Status: optional, must be valid enum (defaults to 'pending')
+  if (status !== undefined && !VALID_STATUSES.includes(status)) {
+    return res.status(400).json({
+      success: false,
+      message: `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}`,
+    });
+  }
+
   // Due date: optional, must be a valid date string
   if (due_date !== undefined && due_date !== null) {
     if (typeof due_date !== 'string' || isNaN(Date.parse(due_date))) {
@@ -237,7 +247,7 @@ const createTask = (req, res) => {
     title: title.trim(),
     description: description ? description.trim() : '',
     priority: priority || 'medium',
-    status: 'pending',
+    status: status || 'pending',
     due_date: due_date || null,
     created_at: now,
     updated_at: now,
