@@ -33,6 +33,7 @@ let tasks = [
     description: 'Go through the official Node.js documentation and build a simple server',
     priority: 'high',
     status: 'pending',
+    tags: ['personal', 'feature'],
     due_date: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -43,6 +44,7 @@ let tasks = [
     description: 'Create Express routes with full CRUD operations',
     priority: 'medium',
     status: 'in_progress',
+    tags: ['work', 'feature'],
     due_date: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -53,6 +55,7 @@ let tasks = [
     description: 'Initialize the project with Express, middleware, and folder structure',
     priority: 'low',
     status: 'completed',
+    tags: ['work', 'epic'],
     due_date: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -64,6 +67,23 @@ let nextId = 4;
 // Valid enum values
 const VALID_STATUSES = ['pending', 'in_progress', 'completed'];
 const VALID_PRIORITIES = ['low', 'medium', 'high'];
+const VALID_TAGS = ['work', 'personal', 'bug', 'feature', 'epic'];
+
+// ---- Helper: Validate and normalize tags array ----
+const validateTags = (tags) => {
+  if (!Array.isArray(tags)) {
+    return { error: 'Tags must be an array of strings' };
+  }
+  const normalized = [];
+  for (const tag of tags) {
+    if (typeof tag !== 'string' || !VALID_TAGS.includes(tag.toLowerCase())) {
+      return { error: `Invalid tag "${tag}". Must be one of: ${VALID_TAGS.join(', ')}` };
+    }
+    const lower = tag.toLowerCase();
+    if (!normalized.includes(lower)) normalized.push(lower);
+  }
+  return { value: normalized };
+};
 
 // ============================================
 // GET /api/tasks — Get All Tasks (with filtering & search)
@@ -76,7 +96,7 @@ const getTasks = (req, res) => {
   let result = [...tasks];
 
   // Filter by status
-  const { status, priority, search } = req.query;
+  const { status, priority, tag, search } = req.query;
 
   if (status) {
     if (!VALID_STATUSES.includes(status)) {
@@ -97,6 +117,18 @@ const getTasks = (req, res) => {
       });
     }
     result = result.filter((t) => t.priority === priority);
+  }
+
+  // Filter by tag
+  if (tag) {
+    const normalizedTag = String(tag).toLowerCase();
+    if (!VALID_TAGS.includes(normalizedTag)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid tag filter. Must be one of: ${VALID_TAGS.join(', ')}`,
+      });
+    }
+    result = result.filter((t) => Array.isArray(t.tags) && t.tags.includes(normalizedTag));
   }
 
   // Search by title
@@ -165,7 +197,7 @@ const getTaskById = (req, res) => {
 // POST /api/tasks — Create a New Task
 // ============================================
 const createTask = (req, res) => {
-  const { title, description, priority, status, due_date } = req.body;
+  const { title, description, priority, status, tags, due_date } = req.body;
 
   // --- Validation ---
 
@@ -231,6 +263,16 @@ const createTask = (req, res) => {
     });
   }
 
+  // Tags: optional, must be valid array of enum strings
+  let validatedTags = [];
+  if (tags !== undefined) {
+    const tagCheck = validateTags(tags);
+    if (tagCheck.error) {
+      return res.status(400).json({ success: false, message: tagCheck.error });
+    }
+    validatedTags = tagCheck.value;
+  }
+
   // Due date: optional, must be a valid date string
   if (due_date !== undefined && due_date !== null) {
     if (typeof due_date !== 'string' || isNaN(Date.parse(due_date))) {
@@ -248,6 +290,7 @@ const createTask = (req, res) => {
     description: description ? description.trim() : '',
     priority: priority || 'medium',
     status: status || 'pending',
+    tags: validatedTags,
     due_date: due_date || null,
     created_at: now,
     updated_at: now,
@@ -275,14 +318,14 @@ const updateTask = (req, res) => {
     });
   }
 
-  const { title, description, priority, status, due_date } = req.body;
+  const { title, description, priority, status, tags, due_date } = req.body;
 
   // Audit fix: reject empty body
-  const hasUpdate = [title, description, priority, status, due_date].some((v) => v !== undefined);
+  const hasUpdate = [title, description, priority, status, tags, due_date].some((v) => v !== undefined);
   if (!hasUpdate) {
     return res.status(400).json({
       success: false,
-      message: 'Request body must contain at least one field to update (title, description, priority, status, due_date)',
+      message: 'Request body must contain at least one field to update (title, description, priority, status, tags, due_date)',
     });
   }
 
@@ -326,6 +369,15 @@ const updateTask = (req, res) => {
     });
   }
 
+  let validatedTags;
+  if (tags !== undefined) {
+    const tagCheck = validateTags(tags);
+    if (tagCheck.error) {
+      return res.status(400).json({ success: false, message: tagCheck.error });
+    }
+    validatedTags = tagCheck.value;
+  }
+
   if (due_date !== undefined && due_date !== null) {
     if (typeof due_date !== 'string' || isNaN(Date.parse(due_date))) {
       return res.status(400).json({
@@ -341,6 +393,7 @@ const updateTask = (req, res) => {
   if (description !== undefined) task.description = description.trim();
   if (priority !== undefined) task.priority = priority;
   if (status !== undefined) task.status = status;
+  if (validatedTags !== undefined) task.tags = validatedTags;
   if (due_date !== undefined) task.due_date = due_date;
 
   // Audit fix: track when task was last updated

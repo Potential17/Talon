@@ -67,6 +67,19 @@ const STATUS_BADGE = {
   completed:   { label: '✓ Done',        color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
 };
 
+const TAG_CONFIG = {
+  work:     { label: 'Work',     color: '#2563eb', bg: '#eff6ff', border: '#bfdbfe' },
+  personal: { label: 'Personal', color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4' },
+  bug:      { label: 'Bug',      color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+  feature:  { label: 'Feature',  color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+  epic:     { label: 'Epic',     color: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
+};
+
+const TAG_OPTIONS = Object.entries(TAG_CONFIG).map(([value, cfg]) => ({
+  value,
+  label: cfg.label,
+}));
+
 function App() {
   const [tasks, setTasks] = useState([]);
   const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0, highPriority: 0, completionRate: 0 });
@@ -85,17 +98,19 @@ function App() {
   const [newDescription, setNewDescription] = useState('');
   const [newPriority, setNewPriority] = useState('medium');
   const [newStatus, setNewStatus] = useState('pending');
+  const [newTags, setNewTags] = useState([]);
   const [newDueDate, setNewDueDate] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Edit Modal state
   const [editingTask, setEditingTask] = useState(null);
-  const [editForm, setEditForm] = useState({ title: '', description: '', priority: 'medium', status: 'pending', due_date: null });
+  const [editForm, setEditForm] = useState({ title: '', description: '', priority: 'medium', status: 'pending', tags: [], due_date: null });
 
   // Filters
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
 
   // ---- Fetch ----
@@ -141,6 +156,7 @@ function App() {
         description: newDescription.trim(),
         priority: newPriority,
         status: newStatus,
+        tags: newTags,
       };
       if (newDueDate) payload.due_date = newDueDate.format('YYYY-MM-DD');
       const response = await fetch(API_URL, {
@@ -149,7 +165,7 @@ function App() {
         body: JSON.stringify(payload),
       });
       if (!response.ok) { const r = await response.json(); throw new Error(r.message || 'Failed'); }
-      setNewTitle(''); setNewDescription(''); setNewPriority('medium'); setNewStatus('pending'); setNewDueDate(null); setShowAddForm(false);
+      setNewTitle(''); setNewDescription(''); setNewPriority('medium'); setNewStatus('pending'); setNewTags([]); setNewDueDate(null); setShowAddForm(false);
       message.success('Task created!');
       fetchTasks();
     } catch (err) { message.error(err.message); }
@@ -247,6 +263,7 @@ function App() {
       description: task.description || '',
       priority: task.priority,
       status: task.status,
+      tags: Array.isArray(task.tags) ? task.tags : [],
       due_date: task.due_date ? dayjs(task.due_date) : null,
     });
   };
@@ -258,6 +275,7 @@ function App() {
       description: editForm.description.trim(),
       priority: editForm.priority,
       status: editForm.status,
+      tags: editForm.tags || [],
       due_date: editForm.due_date ? editForm.due_date.format('YYYY-MM-DD') : null,
     };
     updateTask(editingTask.id, payload);
@@ -268,6 +286,7 @@ function App() {
   const filteredTasks = tasks.filter((task) => {
     if (viewMode === 'table' && statusFilter !== 'all' && task.status !== statusFilter) return false;
     if (priorityFilter !== 'all' && task.priority !== priorityFilter) return false;
+    if (tagFilter !== 'all' && !(Array.isArray(task.tags) && task.tags.includes(tagFilter))) return false;
     if (searchText.trim()) {
       const q = searchText.toLowerCase();
       if (!task.title.toLowerCase().includes(q) && !(task.description || '').toLowerCase().includes(q)) return false;
@@ -310,6 +329,26 @@ function App() {
             <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 2 }}>
               {record.description.length > 90 ? record.description.substring(0, 90) + '...' : record.description}
             </Text>
+          )}
+          {Array.isArray(record.tags) && record.tags.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+              {record.tags.map((tag) => {
+                const cfg = TAG_CONFIG[tag];
+                if (!cfg) return null;
+                return (
+                  <span
+                    key={tag}
+                    onClick={() => setTagFilter(tagFilter === tag ? 'all' : tag)}
+                    style={{
+                      fontSize: 11, fontWeight: 600, padding: '1px 8px', borderRadius: 10, cursor: 'pointer',
+                      color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.border}`,
+                    }}
+                  >
+                    #{cfg.label}
+                  </span>
+                );
+              })}
+            </div>
           )}
           {record.due_date && (
             <Text style={{
@@ -577,13 +616,22 @@ function App() {
                 <Title level={5} style={{ margin: 0, fontWeight: 700 }}>
                   <PlusOutlined style={{ marginRight: 8, color: '#6366f1' }} />Create New Task
                 </Title>
-                <Button type="text" size="small" onClick={() => { setShowAddForm(false); setNewTitle(''); setNewDescription(''); setNewPriority('medium'); setNewStatus('pending'); setNewDueDate(null); }}>
+                <Button type="text" size="small" onClick={() => { setShowAddForm(false); setNewTitle(''); setNewDescription(''); setNewPriority('medium'); setNewStatus('pending'); setNewTags([]); setNewDueDate(null); }}>
                   ✕ Close
                 </Button>
               </div>
               <Space direction="vertical" style={{ width: '100%' }} size="middle">
                 <Input placeholder="What needs to be done?" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} onPressEnter={addTask} size="large" maxLength={200} showCount autoFocus style={{ borderRadius: 8 }} />
                 <TextArea placeholder="Add a description (optional)" value={newDescription} onChange={(e) => setNewDescription(e.target.value)} rows={2} maxLength={1000} showCount style={{ borderRadius: 8 }} />
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder="Select tags (Work, Personal, Bug, Feature, Epic)"
+                  value={newTags}
+                  onChange={setNewTags}
+                  style={{ width: '100%' }}
+                  options={TAG_OPTIONS}
+                />
                 <Row gutter={12} align="middle">
                   <Col xs={24} sm={6}>
                     <Select value={newStatus} onChange={setNewStatus} style={{ width: '100%' }}
@@ -640,8 +688,18 @@ function App() {
                 </Col>
               )}
               <Col xs={24} sm={viewMode === 'table' ? 7 : 12}>
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
-                  <Select value={priorityFilter} onChange={setPriorityFilter} style={{ width: 150 }}
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Select value={tagFilter} onChange={setTagFilter} style={{ width: 135 }}
+                    options={[
+                      { value: 'all', label: 'All Tags' },
+                      { value: 'work', label: '🔵 Work' },
+                      { value: 'personal', label: '🟢 Personal' },
+                      { value: 'bug', label: '🔴 Bug' },
+                      { value: 'feature', label: '🟣 Feature' },
+                      { value: 'epic', label: '🩷 Epic' },
+                    ]}
+                  />
+                  <Select value={priorityFilter} onChange={setPriorityFilter} style={{ width: 140 }}
                     options={[
                       { value: 'all', label: 'All Priorities' },
                       { value: 'high', label: '🔴 High' },
@@ -782,6 +840,32 @@ function App() {
                                   </Text>
                                 )}
 
+                                {/* Category Tags */}
+                                {Array.isArray(task.tags) && task.tags.length > 0 && (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
+                                    {task.tags.map((tag) => {
+                                      const cfg = TAG_CONFIG[tag];
+                                      if (!cfg) return null;
+                                      return (
+                                        <span
+                                          key={tag}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setTagFilter(tagFilter === tag ? 'all' : tag);
+                                          }}
+                                          title={`Filter by ${cfg.label}`}
+                                          style={{
+                                            fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 10, cursor: 'pointer',
+                                            color: cfg.color, background: cfg.bg, border: `1px solid ${cfg.border}`,
+                                          }}
+                                        >
+                                          #{cfg.label}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
                                 {/* Due Date */}
                                 {task.due_date && (
                                   <div style={{ marginBottom: 8 }}>
@@ -891,6 +975,18 @@ function App() {
               <div>
                 <Text strong style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>Description</Text>
                 <TextArea value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} rows={3} maxLength={1000} showCount style={{ borderRadius: 8 }} />
+              </div>
+              <div>
+                <Text strong style={{ display: 'block', marginBottom: 4, fontSize: 13 }}>Tags</Text>
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder="Select tags"
+                  value={editForm.tags}
+                  onChange={(v) => setEditForm({ ...editForm, tags: v })}
+                  style={{ width: '100%' }}
+                  options={TAG_OPTIONS}
+                />
               </div>
               <Row gutter={12}>
                 <Col span={8}>

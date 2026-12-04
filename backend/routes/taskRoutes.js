@@ -74,6 +74,12 @@ router.get('/stats', getTaskStats);
  *           enum: [low, medium, high]
  *         description: Filter tasks by priority
  *       - in: query
+ *         name: tag
+ *         schema:
+ *           type: string
+ *           enum: [work, personal, bug, feature, epic]
+ *         description: Filter tasks by category tag
+ *       - in: query
  *         name: search
  *         schema:
  *           type: string
