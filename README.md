@@ -2,7 +2,7 @@
 
 # ⚡ TaskFlow
 
-**A full-stack task management platform with an Express 5 REST API, OpenAPI docs, rate limiting, and an Ant Design dashboard.**
+**A full-stack task management platform with an Express 5 REST API, OpenAPI docs, rate limiting, and a dark-mode Ant Design Kanban dashboard.**
 
 [![Node.js](https://img.shields.io/badge/Node.js-Express%205-339933?style=flat-square&logo=node.js&logoColor=white)](./backend)
 [![React](https://img.shields.io/badge/React-19%20%2B%20Vite%208-61DAFB?style=flat-square&logo=react&logoColor=black)](./frontend)
@@ -17,10 +17,10 @@
 
 | Layer | Capabilities |
 | :--- | :--- |
-| **Backend API** | Full CRUD (`GET`, `POST`, `PUT`, `DELETE`), filtering (`status`, `priority`, `search`), live stats (`/stats`), bulk clear completed |
-| **Hardening** | IP rate limiting (`100 req / 15m` global, `30 req / 15m` writes), `10kb` JSON body limit, strict ID & type validation, JSON 404/500 handlers |
+| **Backend API** | Full CRUD (`GET`, `POST`, `PUT`, `DELETE`), 3-stage workflow (`pending`, `in_progress`, `completed`), category tags (`work`, `personal`, `bug`, `feature`, `epic`), filtering (`status`, `priority`, `tag`, `search`), live stats (`/stats`), bulk clear completed |
+| **Hardening** | IP rate limiting (`100 req / 15m` global, `30 req / 15m` writes), `10kb` JSON body limit, strict ID/type/tag validation, JSON 404/500 handlers |
 | **API Docs** | Interactive Swagger UI at `/api-docs` generated from `@openapi` JSDoc specs |
-| **Frontend UI** | KPI stats cards, progress bar, priority tags (`High` / `Medium` / `Low`), due dates with overdue alerts, real-time search & segmented filters |
+| **Frontend UI** | Dark-mode workspace, customizable accent **Color Palette Picker** (presets + custom hex persisted in `localStorage`), drag-and-drop **Kanban Board** & **Table** views, KPI stats cards, color-coded tags, due dates with overdue alerts, debounced search |
 
 ---
 
@@ -44,7 +44,11 @@ NewProject/
 └── frontend/
     ├── index.html             # Inter font & root mount
     └── src/
-        ├── App.jsx            # Dashboard, CRUD modals, filters & Fetch integration
+        ├── components/        # Reusable UI (Navbar, KanbanBoard, TaskTable, StatsCards, FilterBar, CreateTaskCard, EditTaskModal)
+        ├── constants/         # Shared configs, colors, tags & presets
+        ├── hooks/             # Custom hooks (useTasks, useDebounce)
+        ├── utils/             # Date & color helpers
+        ├── App.jsx            # Root dark-mode layout & dynamic theme orchestrator
         └── main.jsx           # React entry point
 ```
 
@@ -78,10 +82,10 @@ npm run dev
 | Method | Endpoint | Description | Rate Limit |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | Health check & docs pointer | Global (`100 / 15m`) |
-| `GET` | `/api/tasks` | List tasks (`?status=`, `?priority=`, `?search=`) | Global (`100 / 15m`) |
-| `GET` | `/api/tasks/stats` | Total, pending, completed, high-priority & completion rate | Global (`100 / 15m`) |
+| `GET` | `/api/tasks` | List tasks (`?status=`, `?priority=`, `?tag=`, `?search=`) | Global (`100 / 15m`) |
+| `GET` | `/api/tasks/stats` | Total, to-do, in-progress, completed, high-priority & completion rate | Global (`100 / 15m`) |
 | `GET` | `/api/tasks/:id` | Fetch single task by positive integer ID | Global (`100 / 15m`) |
-| `POST` | `/api/tasks` | Create task (`title` required; `description`, `priority`, `due_date` optional) | Write (`30 / 15m`) |
+| `POST` | `/api/tasks` | Create task (`title` required; `description`, `priority`, `status`, `tags`, `due_date` optional) | Write (`30 / 15m`) |
 | `PUT` | `/api/tasks/:id` | Update one or more task fields | Write (`30 / 15m`) |
 | `DELETE` | `/api/tasks/completed` | Bulk-delete all completed tasks | Write (`30 / 15m`) |
 | `DELETE` | `/api/tasks/:id` | Delete task by ID | Write (`30 / 15m`) |
