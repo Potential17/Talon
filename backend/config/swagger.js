@@ -49,8 +49,8 @@ All endpoints return JSON in this shape:
     },
     servers: [
       {
-        url: 'http://localhost:5000',
-        description: 'Development server',
+        url: '/',
+        description: 'Current server (Vercel / Local)',
       },
     ],
     tags: [

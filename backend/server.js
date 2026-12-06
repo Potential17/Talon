@@ -30,12 +30,14 @@ const app = express();
 
 // ---- Step 5: Middleware ----
 
-// CORS — allow frontend origins (supports multiple Vite dev ports)
+// CORS — allow localhost in dev and Vercel deployment origins
 app.use(cors({
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
-    const allowed = /^http:\/\/localhost:\d+$/.test(origin);
-    callback(null, allowed);
+    const isLocalhost = /^http:\/\/localhost:\d+$/.test(origin);
+    const isVercel = /^https:\/\/[a-zA-Z0-9-]+\.vercel\.app$/.test(origin);
+    const isConfigured = process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL;
+    callback(null, isLocalhost || isVercel || Boolean(isConfigured));
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
 }));
@@ -83,23 +85,29 @@ app.use((req, res, next) => {
  *                   type: string
  *                   format: date-time
  */
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+const swaggerSetup = swaggerUi.setup(swaggerSpec, {
   customCss: `
     .swagger-ui .topbar { display: none; }
     .swagger-ui .info .title { font-size: 2em; }
   `,
   customSiteTitle: 'TaskFlow API Docs',
-}));
+});
+
+app.use('/api-docs', swaggerUi.serve, swaggerSetup);
+app.use('/api/docs', swaggerUi.serve, swaggerSetup);
 
 // ---- Step 7: Health-check route ----
-app.get('/', (req, res) => {
+const healthHandler = (req, res) => {
   res.json({
     success: true,
     message: '🚀 Task Manager API is running!',
     timestamp: new Date().toISOString(),
-    docs: '/api-docs',
+    docs: '/api/docs',
   });
-});
+};
+
+app.get('/', healthHandler);
+app.get('/api/health', healthHandler);
 
 // ---- Step 8: API Routes ----
 app.use('/api/tasks', taskRoutes);
@@ -121,12 +129,16 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ---- Step 11: Start the server ----
+// ---- Step 11: Start the server (standalone / local) & export for Vercel ----
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`\n✅ Server is running on http://localhost:${PORT}`);
-  console.log(`📋 Health check:  http://localhost:${PORT}/`);
-  console.log(`📝 Task API:      http://localhost:${PORT}/api/tasks`);
-  console.log(`📖 Swagger Docs:  http://localhost:${PORT}/api-docs\n`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`\n✅ Server is running on http://localhost:${PORT}`);
+    console.log(`📋 Health check:  http://localhost:${PORT}/api/health`);
+    console.log(`📝 Task API:      http://localhost:${PORT}/api/tasks`);
+    console.log(`📖 Swagger Docs:  http://localhost:${PORT}/api/docs\n`);
+  });
+}
+
+module.exports = app;

@@ -2,7 +2,7 @@
 // src/constants/taskConfig.js — Shared App Configuration
 // ============================================
 
-export const API_URL = 'http://localhost:5000/api/tasks';
+export const API_URL = import.meta.env.VITE_API_URL || '/api/tasks';
 
 export const ACCENT_STORAGE_KEY = 'taskflow_accent_color';
 
